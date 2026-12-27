@@ -1,68 +1,149 @@
-# 算法研究平台
+[安装环境](#5-环境与安装) · [第一次运行](#6-启动与运行) · [试听与核对结果](#7-样例与实际结果) · [实验复算](docs/实验复算.md)
 
-用于展示与体验内容水印、主动防御方法的统一前端。用户可以查看方法样例，上传图像、音频或视频，填写方法参数，预览并下载处理结果。算法贡献者通过方法配置和 HTTP 接口接入自己的算法。
+[项目一 · 潜空间音频水印](https://1.95.193.220:18443/#/methods/speech_latent_watermark) · [项目二 · 说话人特征量化保护](https://1.95.193.220:18443/#/methods/speech_privacy_porcupine)
 
-**小组提交流程：Fork 本仓库 → 在本组仓库完成接入并重写根目录 README → 发起 PR。** PR 标题格式为 `第XX组-选题名称`，XX 填写本组实际组号，选题填写本组实际选题。提交后保持打开，用于集中查看与反馈，默认不合并。详见[算法提交指南](docs/算法提交指南.md)与[小组 README 模板](docs/小组README模板.md)。
+## 1. 小组与项目
 
-## 文档导航
-
-| 你要做什么 | 阅读文档 |
+| 信息 | 本组填写 |
 | --- | --- |
-| 选择方法、上传素材、获取结果 | [使用说明](docs/使用说明.md) |
-| 定义素材、参数、样例与算法接口 | [算法接入规范](docs/算法接入规范.md) |
-| Fork 仓库、编写小组 README、提交 PR | [算法提交指南](docs/算法提交指南.md) |
-| 准备本组成果说明与附加文档入口 | [小组 README 模板](docs/小组README模板.md) |
-| 检查方法是否已具备使用条件 | [接入自查清单](docs/接入自查清单.md) |
+| 组号 | A004, N012, N041 |
+| 选题名称 | 潜空间音频水印与说话人特征量化保护 |
+| 组长 | 周钰雨(3124), GitHub: echofolivion, 完成潜空间音频水印与说话人特征量化保护复现验证 |
+| 组员 | 梁爱莎(225),  GitHub: |
+| 方法 ID | [`speech_latent_watermark`](public/methods/speech_latent_watermark.json) · [`speech_privacy_porcupine`](public/methods/speech_privacy_porcupine.json) |
+| 本组仓库与提交分支 | https://github.com/echofolivion/algorithm_research_frontend |
 
-## 本地运行
+潜空间音频水印解决录音转码后，能否完整读回写入的 16 位来源编号的问题，说话人特征量化保护解决分享说话人特征时，能否减少只有极少数人使用的码字的问题。本组使用预训练模型和公开码本进行推理与校准，无需重新训练，潜空间音频水印与说话人特征量化保护两项方法共用一个服务，分别输出音频和检测报告、离散码字和分布统计。
 
-准备 Node.js 22 或更新的 LTS 版本和 Git：
+## 2. 论文与代码来源
 
-```bash
-git clone https://github.com/lym-lab/algorithm_research_frontend.git
-cd algorithm_research_frontend
-npm install
-npm run dev
+| 研究 | 论文及作者 | 使用的基线 | 本组代码 |
+| --- | --- | --- | --- |
+| 音频水印 | Lovro Brulec、Sahil Karawade、Leonard Kinzinger，2026，[Latent Audio Watermarking for Robustness to Neural Codec Resynthesis](https://arxiv.org/abs/2609.25830)，arXiv 预印本 | [Munich Music Labs，59cecf7](https://github.com/Munich-Music-Labs/latent-audio-watermarking/tree/59cecf7d7cbefdddff716f843e9343e9c6ee0d00) 的 `latent` 主模型与检测头 | [嵌入、检测与重编码](algorithms/audio_protection/watermark.py) |
+| 特征量化 | Mohammad Hassan Vali、Tom Bäckström，2024，[Privacy PORCUPINE: Anonymization of Speaker Attributes Using Occurrence Normalization for Space-Filling Vector Quantization](https://www.isca-archive.org/interspeech_2024/vali24_interspeech.html)，Interspeech | [Privacy-PORCUPINE，6b5ffa8](https://github.com/MHVali/Privacy-PORCUPINE/tree/6b5ffa816c3bfd3313451c568d22cf0349cf9ee8) 的 VQ 与 SFVQ 码本 | [声纹提取与量化](algorithms/audio_protection/privacy.py) · [校准与统计](algorithms/audio_protection/calibrate.py) |
+
+课程前端基于 [lym-lab/algorithm_research_frontend 的 bc0f399](https://github.com/lym-lab/algorithm_research_frontend/tree/bc0f3995608f42b1b225e087f8062287e32376b7)。保留 [PORCUPINE 随库许可](algorithms/audio_protection/weights/PORCUPINE-LICENSE.txt)，[EnCodec 代码](https://github.com/facebookresearch/encodec/blob/main/LICENSE) 采用 MIT 许可，[SpeechBrain 声纹模型](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb) 标注 Apache-2.0。水印仓库该版本未见独立许可文件，本仓库仅提供来源和校验信息，模型权重单独管理。语音样例的署名和处理方式见第 7 节。
+
+## 3. 本组实现内容
+
+| 功能 | 完成状态 | 实现位置与验证方式 |
+| --- | --- | --- |
+| 16 位潜空间水印、独立盲检 | 已完成 | 在 EnCodec 量化前的连续特征上添加扰动，解码为 WAV。下载后重新上传，留空原消息检查提取结果。[推理实现](algorithms/audio_protection/watermark.py) |
+| 长语音与重编码实验 | 已完成 | 在连续录音上每 3 秒重复同一条消息。分别平均各窗的检出分数和逐位 logit，再做判决。[复算首窗、多数票与平均值](algorithms/audio_protection/compare_fusion.py) |
+| 说话人特征保护 | 已完成 | 从 192 维 ECAPA-TDNN 特征出发，在原方法的分段基础上按段内投影位置排序，等频分组生成新码本，用最近邻给新语音赋码。[分布统计表](algorithms/audio_protection/results/privacy.csv) |
+| 课程平台接入 | 本机与华为云均已验证 | 保留两个平台示例，在[方法索引](public/methods/index.json)中追加两项。两项共用 [HTTP 适配](algorithms/audio_protection/course_api.py) 和[推理服务](algorithms/audio_protection/app.py)，支持样例、个人上传、预览及下载 |
+| 云端访问 | 华为云实测通过 | 华为云 ECS 上的 [课程站点](algorithms/audio_protection/serve.py) 同时提供前端、样例和推理服务。通过 HTTPS 直接访问，使用[验收程序](algorithms/audio_protection/verify.py)核对实际返回的文件 |
+
+## 4. 输入、输出与参数
+
+潜空间音频水印与说话人特征量化保护方法均使用 `POST /api/course/process`，页面把音频和参数一并提交为 `multipart/form-data`。
+
+| 输入字段 | 素材类型与格式 | 必填 | 限制与说明 |
+| --- | --- | --- | --- |
+| `input_file` | 一条 WAV、FLAC、MP3 或 OGG | 是 | 1–30 秒，最多 12 MiB，常用 8–96 kHz 采样率，单声道或双声道。服务端混为单声道，拒绝近乎静音的录音。推荐 PCM WAV |
+| `method_id` | 字符串 | 是 | 由页面按第 1 节中的方法 ID 自动发送 |
+| `parameters` | JSON 对象序列化后的字符串 | 是 | 下表中的选项值均为字符串。位宽 5 发送为 `"5"` |
+
+| 参数字段 | 类型 | 默认值与范围 | 作用 |
+| --- | --- | --- | --- |
+| 水印 `mode` | 按钮，必填 | 默认 `embed`，可选 `detect` | 嵌入并检测，或只检测已有音频 |
+| 水印 `bits` | 文本 | 默认 `1100010000100110` | 嵌入须填 16 个 0 或 1。仅检测时清空可盲检，填写可核对匹配位数 |
+| 水印 `attack` | 下拉，必填 | 接口默认 `clean`。页面加载的样例选用 `ec6`。`mp3` 为 32 kbps。`ec24`、`ec12`、`ec6`、`ec3`、`ec1.5` 对应 EnCodec 各档 kbps。`ec24x3` 为 24 kbps 连续三次 | 嵌入一次后选择重编码条件。仅检测须用 `clean` |
+| 量化 `depth` | 按钮，必填 | 默认 `5`，允许 `4`、`5`、`6` | 设置码字的位数，分别对应 16、32、64 个位置。页面使用第 1 套码本 |
+
+| 输出 | 文件类型 | 含义 |
+| --- | --- | --- |
+| `marked.wav` 和可选的 `ec6.wav` 等 | 24 kHz 单声道 PCM16 WAV | 嵌入模式生成水印音频。选择重编码后另附重编码结果，文件名由 `attack` 决定 |
+| `latent.json` | JSON | 两种水印模式都返回。包括检出分数、阈值、分窗结果和读回消息。未通过检测时 `decoded_bits` 为空 |
+| `code.json`、`porcupine.json` | JSON | 前者含位宽、码本、索引和二进制码字，后者另含普通 VQ 对照和留出集计数。不会生成变声音频或导出原始声纹向量 |
+| `方法ID_parameters.json` | JSON | 点击结果区的“参数”下载，保存方法版本、参数与文件名 |
+
+## 5. 环境与安装
+
+潜空间音频水印与说话人特征量化保护实测系统为 Windows 11 专业版 x64，Python 3.12.10、Node.js 25.9.0、npm 11.12.1、React 19.2.8 和 Vite 6.4.3。推理使用 PyTorch 与 torchaudio 2.11.0、EnCodec 0.1.1、SpeechBrain 1.1.0、Flask 3.0.0 和 Waitress 3.0.2。完整依赖见 [package.json](package.json) 和 [requirements.txt](algorithms/audio_protection/requirements.txt)。本机为 i7-12700KF、32 GB 内存、RTX 3080 12 GB，GPU 环境使用 CUDA 12.8 版 PyTorch。CPU 也已验证。以上是实测配置，未测最低内存或显存。
+
+**准备权重。** 本仓库不含模型、码本或 Python 环境。潜空间音频水印与说话人特征量化保护两个独立项目的 `project/weights/` 合计包含 4 个模型文件、30 个原始码本和本组生成的 `calibration.npz`。独立网盘链接: https://pan.baidu.com/s/1-KAbDzoFZov0IeqPeYwLZQ?pwd=a7wj 提取码: a7wj。将权重解压后放到 `algorithms/audio_protection/weights/`。[文件清单](algorithms/audio_protection/assets.json)记录下载源、大小和 SHA-256。[实验复算](docs/实验复算.md)中已说明如何从公开来源恢复资源。
+
+## 6. 启动与运行
+
+### 已部署的华为云演示
+
+[部署配置]潜空间音频水印与说话人特征量化保护部署使用华为云 ECS，Ubuntu 24.04、4 vCPU、8 GiB 内存。浏览器通过 HTTPS 访问 18443 端口，无需邀请或云主机账号。模型服务仅在服务器本机监听，页面和接口共享同一来源。当前演示实例租期至北京时间 2027 年 1 月 18 日，之后仍可使用本机方案。
+
+| 项目 | 打开后选择“用样例试一试”，再点“开始处理” | 验收结果 |
+| --- | --- | --- |
+| [潜空间音频水印](https://1.95.193.220:18443/#/methods/speech_latent_watermark) | 选 EnCodec 6 kbps，下载重编码 WAV 后留空消息独立检测 | 16 位全部恢复 |
+| [说话人特征量化保护](https://1.95.193.220:18443/#/methods/speech_privacy_porcupine) | 保留 5 位，查看两份 JSON 结果 | 码字 01010 |
+
+两项推理分别有自己的模型、参数和输出。上传内容将发往该站点，请仅使用获得授权的非敏感音频。
+
+### 本机开发与复测
+
+**终端一**在仓库根目录启动推理服务。
+
+```powershell
+.\.venv\Scripts\python.exe .\algorithms\audio_protection\app.py --port 8765
 ```
 
-在浏览器打开终端打印的地址。构建与预览命令：
+打开[就绪检查](http://127.0.0.1:8765/api/info)，应看到 `ready` 为 `true`、`missing` 为空。两个配置的 `adapter.endpoint` 均指向 `http://127.0.0.1:8765/api/course/process`。如修改服务端口，须同时修改[水印配置](public/methods/speech_latent_watermark.json)和[量化配置](public/methods/speech_privacy_porcupine.json)。同一端口还提供[单机实验台](http://127.0.0.1:8765/)，便于查看波形和逐位对照。
 
-```bash
-npm run build
-npm run preview
+**终端二**在同一根目录启动课程前端。
+
+```powershell
+npm.cmd run dev -- --port 5173 --strictPort
 ```
 
-`npm test` 运行接口契约与处理逻辑测试，`npm run samples` 重新生成内置样例素材。
+1. 打开[语音实验台](http://127.0.0.1:5173/)。点击“用样例试一试”，确认消息为 `1100010000100110`，保留 EnCodec 6 kbps，点击“开始处理”。切换原声、水印、重编码试听，点击结果区的 `ec6.wav` 下载。
+2. 选择“仅检测”。重编码自动锁定为“不重编码”。确认原消息为空，用“导入音频”选择刚下载的 `ec6.wav`，再次处理并核对读回的 16 位。
+3. 在顶部切换到“说话人量化”，保留 5 位并运行。打开 `code.json` 核对码字 `01010`。点击码本索引或拖动图下的滑块可比较两个码本在该位置的人数。
+4. 点击结果区的文件名或“参数”保存记录。移除录音时点击原声文件名旁的 ×。从[方法库](http://127.0.0.1:5173/#/catalog)可按名称检索课程项目及平台示例。结束后在两个终端分别按 Ctrl+C。
 
-## 使用流程
+### 从源代码复现云端的运行方式
 
-1. 在“方法集合”搜索或筛选方法。
-2. 查看方法详情中的输入、输出样例和效果说明。
-3. 选择素材，填写该方法的参数，点击“开始处理”。
-4. 预览结果，下载结果文件及本次参数记录。
+完成第 5 节准备工作后，可在开发机的仓库根目录执行以下命令。18765 端口须空闲，若有其他本地服务占用此端口，请先核对进程。这一过程把课程网页与算法放到同一个服务中，无需运行上面的两个开发服务。
 
-平台附带图像可见文字水印和音频可听周期标记两个浏览器基础样例，用于体验上传、参数设置与结果下载。论文方法的功能和效果由各方法说明及其算法接口决定。
-
-## 接入方法
-
-每个方法使用一份 JSON 配置定义输入、参数、样例和 HTTP 接口。前端根据配置生成页面与表单，支持多素材输入和多个结果文件。CPU / GPU 算法均可通过相同接口接入，算法运行环境由各自服务管理。
-
-在“接入算法”页面填写或导入配置，可先登记到当前浏览器测试。每组在自己的 Fork 中添加方法配置、目录索引和样例，并通过 PR 提交成果。根目录 `README.md` 必须介绍本组实际完成的工作，不能直接沿用平台或 baseline 的介绍。
-
-提交 PR 后，方法可在本组 Fork 中运行，公共仓库通过 PR 集中查看成果。正式加入公共平台目录时，由维护者另外整理已确认的方法配置与样例，保留平台的根目录 README。
-
-## 目录
-
-```text
-public/methods/      方法配置与目录索引
-public/samples/      输入、输出样例
-public/templates/    方法配置模板
-src/components/      素材预览、参数表单、处理工作区
-src/pages/           集合、详情、接入与指南页面
-src/services/        浏览器处理与 HTTP 调用
-src/lib/             配置校验、目录加载与本机登记
-docs/                使用与算法接入文档
-tests/               接口契约与处理逻辑测试
+```powershell
+npm.cmd run build -- --outDir algorithms/audio_protection/dist
+.\.venv\Scripts\python.exe .\algorithms\audio_protection\serve.py
 ```
 
-技术栈为 React、Vite、JavaScript 和 CSS。方法页面统一使用 `#/methods/方法ID` 路径。
+另开终端执行 `.\.venv\Scripts\python.exe .\algorithms\audio_protection\verify.py`。程序读取服务返回的配置和公开样例，检查 6 kbps 重编码、下载后重新上传盲检、5 位量化、分段试听及文件访问限制。访问地址为 `http://127.0.0.1:18765/`。打包提交时排除 `dist` 和权重。
+
+## 7. 样例与实际结果
+
+以下三次处理使用同一段 9 秒朗读及其衍生音频。样例来自 [LibriSpeech test-clean](https://www.openslr.org/12/)（Panayotov 等，2015，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），语句编号 `1089-134686-0000`。原始录音经截取、重采样和峰值归一化，水印输出另经嵌入与指定编码处理。
+
+| 样例 | 输入链接 | 输出链接 | 参数 | 观察重点 |
+| --- | --- | --- | --- | --- |
+| 嵌入并重编码 | [原音 WAV](public/samples/speech_latent_watermark/input.wav) | [水印 WAV](public/samples/speech_latent_watermark/marked.wav) · [重编码 WAV](public/samples/speech_latent_watermark/ec6.wav) · [检测 JSON](public/samples/speech_latent_watermark/latent.json) | [embed、16 位消息、ec6](public/samples/speech_latent_watermark/embed-parameters.json) | 三个窗口各错一位，合并后 16 位全对，GPU 检出分数约 0.9835 |
+| 独立盲检 | [上一行的重编码 WAV](public/samples/speech_latent_watermark/ec6.wav) | [盲检 JSON](public/samples/speech_latent_watermark/blind.json) · [截图](public/samples/speech_latent_watermark/blind.png) | [detect、clean、不传 bits](public/samples/speech_latent_watermark/blind-parameters.json) | `original_bits` 为 `null`，读回 `1100010000100110` |
+| 说话人量化 | [同一原音 WAV](public/samples/speech_privacy_porcupine/input.wav) | [码字](public/samples/speech_privacy_porcupine/code.json) · [报告](public/samples/speech_privacy_porcupine/porcupine.json) · [分布图](public/samples/speech_privacy_porcupine/privacy.png) | [depth 为 5](public/samples/speech_privacy_porcupine/parameters.json) | 归一化索引 10，码字 `01010`，普通 VQ 索引 19。两个码本独立编号 |
+
+云端网页实测截图可查看[水印结果](public/samples/speech_latent_watermark/platform.png)和[量化结果](public/samples/speech_privacy_porcupine/platform.png)。
+
+## 8. 验证与已知限制
+
+在仓库根目录执行以下命令。测试需要完成第 5 节的权重补充，不要求下载两套完整语料。
+
+```powershell
+npm.cmd test
+npm.cmd run build
+Push-Location .\algorithms\audio_protection
+& ..\..\.venv\Scripts\python.exe -m unittest -v test_course test_lab
+Pop-Location
+```
+
+- 前端 9 项测试通过，生产构建成功。后端 14 项测试在 CPU、CUDA 上分别通过，包括两种方法交替运行、重新上传、错误参数、结果过期和逐行复算。新版网页经本机和云端浏览器实测，覆盖检索、样例、另选文件、对比试听、下载和 320 至 1440 像素的布局。
+- 在 40 条语音上，EnCodec 6 kbps 下首窗完整恢复 11 条，三窗融合恢复 25 条。同批 40 条都检出水印，检出不代表编号完整。该实验只使用本地编解码，未测真实社交平台转发。
+- 原论文的 Common Voice 16.1 特征未随仓库提供。量化实验改用 Speech Commands v0.02，1,024 人校准、另 1,024 人留出。5 位下五套码本的平均 KL 散度从 87.37 降到 11.84 bit，平均空箱由 8 个降到 1 个。此指标不能证明身份匿名。
+- 本机 9 秒样例的一次 GPU 服务端计时为嵌入并重编码 0.429 秒、盲检 0.015 秒、量化 0.447 秒。CPU 上从原音重新嵌入后分数约 0.9836，同样读回 16 位。首次加载、设备和音频长度都会影响时间及数值。
+- 华为云 CPU 验收使用同一条 9 秒录音。经 EnCodec 6 kbps 重编码后，检出分数为 0.983508，匹配 16/16 位。下载本次输出再上传，留空原消息，盲检读回 `1100010000100110`。另一项使用 5 位码本，得到 `01010`。表内样例 JSON 保留本机 GPU 运行时的原始计时。网页截图显示的是该次浏览器请求的耗时。
+- 本机开发接口允许本机开发端口 5173 和预览端口 4173 访问。云端由同源 HTTPS 入口转发给本机的 18765 端口。每次处理一个任务，忙时返回 429。取消等待会中断浏览器请求，已开始的计算可能继续。
+- 接口不把上传的录音写入项目目录。课程页面的结果仅存于服务进程内存，最长 15 分钟，最多保留最近 16 批，超出容量优先移除最早一批。关闭服务会清空结果。仅处理已获授权的素材。
+
+## 9. 附加文档
+
+- [实验复算、权重来源与指标说明](docs/实验复算.md) · [本组算法源码](algorithms/audio_protection/) · [资源清单](algorithms/audio_protection/assets.json)
+- [水印样例目录](public/samples/speech_latent_watermark/) · [量化样例目录](public/samples/speech_privacy_porcupine/) · [单机实验台样例](algorithms/audio_protection/results/demo/)
+- [平台使用说明](docs/使用说明.md) · [算法接入规范](docs/算法接入规范.md) · [自查清单](docs/接入自查清单.md)
+- [贡献指南](CONTRIBUTING.md) · [算法提交指南](docs/算法提交指南.md) · [小组 README 模板](docs/小组README模板.md) · [PR 模板](.github/pull_request_template.md)
