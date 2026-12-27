@@ -85,7 +85,7 @@
 .\.venv\Scripts\python.exe .\algorithms\audio_protection\app.py --port 8765
 ```
 
-打开[就绪检查](http://127.0.0.1:8765/api/info)，应看到 `ready` 为 `true`、`missing` 为空。两个配置的 `adapter.endpoint` 均指向 `http://127.0.0.1:8765/api/course/process`。如修改服务端口，须同时修改[水印配置](public/methods/speech_latent_watermark.json)和[量化配置](public/methods/speech_privacy_porcupine.json)。同一端口还提供[单机实验台](http://127.0.0.1:8765/)，便于查看波形和逐位对照。
+打开[就绪检查](http://127.0.0.1:8765/api/info)，应看到 `ready` 为 `true`、`missing` 为空。两个配置的 `adapter.endpoint` 均指向 `http://127.0.0.1:8765/api/course/process`。如修改服务端口，须同时修改[水印配置](public/methods/speech_latent_watermark.json)和[量化配置](public/methods/speech_privacy_porcupine.json)。
 
 **终端二**在同一根目录启动课程前端。
 
