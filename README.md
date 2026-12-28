@@ -10,7 +10,6 @@
 | 选题名称 | 潜空间音频水印、说话人特征量化保护与 WAKE 音频后置水印复现 |
 | 组长 | 周钰雨(3124), GitHub: echofolivion, 完成潜空间音频水印与说话人特征量化保护复现验证 |
 | 组员 | 梁爱莎(225),  GitHub: li11-tech,完成音频后置水印的复现验证 |
-| 组员 | GitHub: li11-tech, 完成 WAKE 音频后置水印复现与课程平台接入（姓名、学号待补） |
 | 方法 ID | [`speech_latent_watermark`](public/methods/speech_latent_watermark.json) · [`speech_privacy_porcupine`](public/methods/speech_privacy_porcupine.json) · [`audio_wake_watermark`](public/methods/audio_wake_watermark.json) |
 | 本组仓库与提交分支 | https://github.com/echofolivion/algorithm_research_frontend |
 
